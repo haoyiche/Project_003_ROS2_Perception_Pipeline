@@ -21,6 +21,8 @@ setup(
     license='Apache-2.0',
     entry_points={
         "console_scripts": [
+            "rgbd_source = l3_perception_py.rgbd_source:main",
+            "diagnostic_monitor = l3_perception_py.diagnostic_monitor:main",
             "perception_node = "
             "l3_perception_py.perception_node:main",
         ],
