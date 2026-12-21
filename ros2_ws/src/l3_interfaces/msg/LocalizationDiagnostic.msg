@@ -1,0 +1,7 @@
+std_msgs/Header header
+string status
+string reason
+uint32 valid_point_count
+bool has_diagnostic_centroid
+geometry_msgs/Point diagnostic_centroid_m
+bool publishable

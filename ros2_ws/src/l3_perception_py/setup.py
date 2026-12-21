@@ -1,0 +1,28 @@
+from setuptools import setup, find_packages
+
+package_name = "l3_perception_py"
+
+setup(
+    name=package_name,
+    version="0.0.1",
+    packages=find_packages(),
+    data_files=[
+        (
+            "share/ament_index/resource_index/packages",
+            ["resource/" + package_name],
+        ),
+        ("share/" + package_name, ["package.xml"]),
+    ],
+    install_requires=["setuptools"],
+    zip_safe=False,
+    maintainer='chehaoyi',
+    maintainer_email='chehaoyi@todo.todo',
+    description="AI Lab diagnostic RGB-D perception",
+    license='Apache-2.0',
+    entry_points={
+        "console_scripts": [
+            "perception_node = "
+            "l3_perception_py.perception_node:main",
+        ],
+    },
+)
