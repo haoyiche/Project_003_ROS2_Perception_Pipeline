@@ -8,6 +8,8 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_action REQUIRED)
+find_package(l3_interfaces REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(rcl_interfaces REQUIRED)
@@ -75,6 +77,21 @@ ament_target_dependencies(
 
 install(
   TARGETS l3_service_server l3_service_client
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+add_executable(l3_action_server src/l3_action_server.cpp)
+ament_target_dependencies(
+  l3_action_server rclcpp rclcpp_action l3_interfaces
+)
+
+add_executable(l3_action_client src/l3_action_client.cpp)
+ament_target_dependencies(
+  l3_action_client rclcpp rclcpp_action l3_interfaces
+)
+
+install(
+  TARGETS l3_action_server l3_action_client
   DESTINATION lib/${PROJECT_NAME}
 )
 

@@ -1,0 +1,10 @@
+# Goal
+int32 steps
+---
+# Result
+int32 completed_steps
+string message
+---
+# Feedback
+int32 completed_steps
+float32 progress
