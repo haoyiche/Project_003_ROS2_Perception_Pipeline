@@ -9,6 +9,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(rcl_interfaces REQUIRED)
 
 # Project 003: custom ROS2 C++ Publisher
@@ -55,5 +56,26 @@ install(
   DESTINATION lib/${PROJECT_NAME}
 )
 
+
+add_executable(
+  l3_service_server
+  src/l3_service_server.cpp
+)
+ament_target_dependencies(
+  l3_service_server rclcpp std_srvs
+)
+
+add_executable(
+  l3_service_client
+  src/l3_service_client.cpp
+)
+ament_target_dependencies(
+  l3_service_client rclcpp std_srvs
+)
+
+install(
+  TARGETS l3_service_server l3_service_client
+  DESTINATION lib/${PROJECT_NAME}
+)
 
 ament_package()
