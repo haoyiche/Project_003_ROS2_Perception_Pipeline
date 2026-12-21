@@ -1,0 +1,5 @@
+/l3_talker_param:
+  ros__parameters:
+    message_text: "YAML depth ready"
+    read_each_tick: true
+    publish_enabled: true

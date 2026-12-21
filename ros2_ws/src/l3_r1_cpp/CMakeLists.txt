@@ -9,6 +9,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 
 # Project 003: custom ROS2 C++ Publisher
 add_executable(l3_talker src/l3_talker.cpp)
@@ -21,6 +22,7 @@ install(TARGETS l3_talker
 add_executable(l3_listener src/l3_listener.cpp)
 
 ament_target_dependencies(l3_listener rclcpp std_msgs)
+
 
 install(TARGETS l3_listener
   DESTINATION lib/${PROJECT_NAME})
@@ -35,5 +37,23 @@ if(BUILD_TESTING)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
+
+add_executable(
+  l3_talker_param
+  src/l3_talker_param.cpp
+)
+
+ament_target_dependencies(
+  l3_talker_param
+  rclcpp
+  std_msgs
+  rcl_interfaces
+)
+
+install(
+  TARGETS l3_talker_param
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 
 ament_package()
