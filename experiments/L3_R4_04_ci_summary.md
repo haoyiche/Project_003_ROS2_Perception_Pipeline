@@ -96,3 +96,18 @@ Verify the remote CI run.
 EXP032:
 Python/C++ numerical performance comparison
 and runtime profiling.
+
+## EXP031 remote verification (2026-12-22)
+
+First run 50967027975 on `96586fafd43e548be28c91fbe97aa637a9552c53`
+failed at Record environment with Git dubious ownership (exit 128). Build and tests
+were skipped. The CI fix `2e425daa2418ec3dfff0724cccc35a973f18af35` applies a
+per-command safe.directory exception for the specific GitHub workspace.
+Second run 50967314447, job 157343964440, completed successfully. Logs confirmed
+CI_CPP_BUILD_PASS, 10 tests / 0 errors / 0 failures / 0 skipped,
+CI_GTEST_CASE_COUNT=10, CI_GTEST_FAILURE_COUNT=0, EXP031_REMOTE_CI_PASS.
+Artifact 17508508280 (r4-cpp-test-evidence, 89949 bytes) was uploaded;
+retention ends 2027-01-05. Run and artifact were verified via GitHub API.
+CI still covers only C++ build and unit tests, not the full RGB-D DDS pipeline.
+
+Run: https://github.com/haoyiche/Project_003_ROS2_Perception_Pipeline/actions/runs/50967314447
