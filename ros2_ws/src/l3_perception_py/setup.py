@@ -21,6 +21,8 @@ setup(
     license='Apache-2.0',
     entry_points={
         "console_scripts": [
+            "rgbd_synchronizer = "
+            "l3_perception_py.rgbd_synchronizer:main",
             "coordinate_transformer = "
             "l3_perception_py.coordinate_transformer:main",
             "rgbd_source = l3_perception_py.rgbd_source:main",
