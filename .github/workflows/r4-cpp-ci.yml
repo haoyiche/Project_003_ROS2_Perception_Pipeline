@@ -1,0 +1,176 @@
+name: R4 C++ CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpp-build-and-test:
+    runs-on: ubuntu-24.04
+
+    container:
+      image: ros:jazzy-ros-base-noble
+
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      DEBIAN_FRONTEND: noninteractive
+
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+
+          apt-get install -y --no-install-recommends \
+            git \
+            build-essential \
+            cmake \
+            libeigen3-dev \
+            python3-colcon-common-extensions \
+            ros-jazzy-ament-cmake \
+            ros-jazzy-ament-cmake-gtest \
+            ros-jazzy-rosidl-default-generators \
+            ros-jazzy-rosidl-default-runtime \
+            ros-jazzy-rclcpp \
+            ros-jazzy-tf2 \
+            ros-jazzy-tf2-ros \
+            ros-jazzy-action-msgs \
+            ros-jazzy-sensor-msgs \
+            ros-jazzy-std-msgs \
+            ros-jazzy-geometry-msgs
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Record environment
+        run: |
+          mkdir -p ci_output
+
+          {
+            cat /etc/os-release
+            git rev-parse HEAD
+            g++ --version
+            cmake --version
+            python3 --version
+
+            dpkg-query -W \
+              libeigen3-dev \
+              ros-jazzy-rclcpp \
+              ros-jazzy-tf2 \
+              ros-jazzy-tf2-ros \
+              ros-jazzy-ament-cmake-gtest
+
+          } | tee ci_output/environment.txt
+
+      - name: Clean C++ build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+
+          colcon --log-base ci_output/log build \
+            --base-paths \
+              ros2_ws/src/l3_interfaces \
+              ros2_ws/src/l3_perception_cpp \
+            --build-base ci_output/build \
+            --install-base ci_output/install \
+            --packages-up-to l3_perception_cpp \
+            --cmake-args \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_TESTING=ON \
+            --event-handlers console_direct+
+
+          echo "CI_CPP_BUILD_PASS"
+
+      - name: Execute C++ unit tests
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source ci_output/install/local_setup.bash
+
+          colcon --log-base ci_output/log test \
+            --base-paths \
+              ros2_ws/src/l3_interfaces \
+              ros2_ws/src/l3_perception_cpp \
+            --build-base ci_output/build \
+            --install-base ci_output/install \
+            --packages-select l3_perception_cpp \
+            --return-code-on-test-failure \
+            --event-handlers console_direct+
+
+          colcon test-result \
+            --test-result-base \
+              ci_output/build/l3_perception_cpp/test_results \
+            --verbose
+
+      - name: Verify all required test cases
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          base = Path(
+              "ci_output/build/l3_perception_cpp/test_results"
+          )
+
+          files = list(
+              base.rglob("test_transform_math.gtest.xml")
+          )
+
+          assert len(files) == 1, files
+
+          root = ET.parse(files[0]).getroot()
+
+          expected = {
+              "IdentityTranslation",
+              "PositiveYaw",
+              "OpticalAxes",
+              "ScaledQuaternion",
+              "ZeroQuaternion",
+              "NonfiniteQuaternion",
+              "NonfiniteTranslation",
+              "NonfinitePoint",
+              "OverflowResult",
+              "NegativeQuaternion",
+          }
+
+          cases = root.findall(".//testcase")
+
+          assert len(cases) == len(expected)
+
+          assert {
+              c.attrib["name"] for c in cases
+          } == expected
+
+          for case in cases:
+              assert case.attrib.get("status") == "run"
+              assert case.find("failure") is None
+              assert case.find("error") is None
+              assert case.find("skipped") is None
+
+              print("CI_TEST_PASS:", case.attrib["name"])
+
+          print("CI_GTEST_CASE_COUNT=10")
+          print("CI_GTEST_FAILURE_COUNT=0")
+          print("EXP031_REMOTE_CI_PASS")
+          PY
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r4-cpp-test-evidence
+          path: |
+            ci_output/environment.txt
+            ci_output/build/l3_perception_cpp/test_results/
+            ci_output/log/
+          if-no-files-found: warn
+          retention-days: 14

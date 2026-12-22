@@ -38,4 +38,29 @@ install(
     DESTINATION lib/${PROJECT_NAME}
 )
 
+if(BUILD_TESTING)
+    find_package(ament_cmake_gtest REQUIRED)
+
+    ament_add_gtest(
+        test_transform_math
+        test/test_transform_math.cpp
+    )
+
+    if(NOT TARGET test_transform_math)
+        message(FATAL_ERROR "GoogleTest target missing")
+    endif()
+
+    target_compile_features(
+        test_transform_math PRIVATE cxx_std_17
+    )
+
+    target_include_directories(
+        test_transform_math PRIVATE src
+    )
+
+    target_link_libraries(
+        test_transform_math Eigen3::Eigen
+    )
+endif()
+
 ament_package()

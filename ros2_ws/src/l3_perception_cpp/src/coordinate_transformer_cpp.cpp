@@ -1,4 +1,4 @@
-#include <Eigen/Geometry>
+#include "transform_math.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/exceptions.hpp>
@@ -122,39 +122,18 @@ private:
                 const auto& r = tf.transform.rotation;
                 const auto& d = tf.transform.translation;
 
-                // Eigen constructor: w, x, y, z.
-                const Eigen::Quaterniond q(
-                    r.w, r.x, r.y, r.z
+                const Eigen::Vector4d xyzw(
+                    r.x, r.y, r.z, r.w
                 );
 
                 const Eigen::Vector3d t(
                     d.x, d.y, d.z
                 );
 
-                if (
-                    !q.coeffs().allFinite() ||
-                    !std::isfinite(q.norm()) ||
-                    q.norm() < 1e-12 ||
-                    !t.allFinite()
-                )
-                {
-                    throw std::invalid_argument(
-                        "INVALID_TRANSFORM"
-                    );
-                }
-
-                const Eigen::Matrix3d R =
-                    q.normalized().toRotationMatrix();
-
                 const Eigen::Vector3d converted =
-                    R * point + t;
-
-                if (!converted.allFinite())
-                {
-                    throw std::invalid_argument(
-                        "NONFINITE_TRANSFORM_RESULT"
+                    l3_math::transform_point(
+                        point, xyzw, t
                     );
-                }
 
                 result.diagnostic_centroid_m.x =
                     converted.x();

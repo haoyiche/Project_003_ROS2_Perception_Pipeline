@@ -22,17 +22,19 @@ cp "$PKG/CMakeLists.txt" "$TMP/pkg/"
 cp "$PKG/src/coordinate_transformer_cpp.cpp" \
     "$TMP/pkg/src/"
 
+cp "$PKG/src/transform_math.hpp" "$TMP/pkg/src/"
+
 echo "=== BUILD ISOLATED QUATERNION MUTANT ==="
 
-python3 -B - "$TMP/pkg/src/coordinate_transformer_cpp.cpp" <<'PY'
+python3 -B - "$TMP/pkg/src/transform_math.hpp" <<'PY'
 import sys
 from pathlib import Path
 
 path = Path(sys.argv[1])
 source = path.read_text()
 
-correct = "r.w, r.x, r.y, r.z"
-wrong = "r.x, r.y, r.z, r.w"
+correct = "xyzw.w(), xyzw.x(), xyzw.y(), xyzw.z()"
+wrong = "xyzw.x(), xyzw.y(), xyzw.z(), xyzw.w()"
 
 assert source.count(correct) == 1
 
@@ -44,7 +46,7 @@ PY
 cmake \
     -S "$TMP/pkg" \
     -B "$TMP/build" \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 cmake --build "$TMP/build" --parallel 2
 
