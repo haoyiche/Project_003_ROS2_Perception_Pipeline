@@ -1,3 +1,4 @@
+import argparse
 import time
 import subprocess
 import tempfile
@@ -58,7 +59,7 @@ def reference(sec, ns=0):
     ])
 
 
-def run_pipeline():
+def run_pipeline(transformer="py"):
 
     root = (
         Path(get_package_prefix("l3_perception_py"))
@@ -100,8 +101,19 @@ def run_pipeline():
 
             handles.append(handle)
 
+            executable = root / name
+
+            if name == "coordinate_transformer" and transformer == "cpp":
+                executable = (
+                    Path(get_package_prefix("l3_perception_cpp"))
+                    / "lib/l3_perception_cpp"
+                    / "coordinate_transformer_cpp"
+                )
+
+            print("EXECUTABLE=", executable)
+
             processes[name] = subprocess.Popen(
-                [str(root / name)],
+                [str(executable)],
                 stdout=handle,
                 stderr=subprocess.STDOUT,
             )
@@ -577,10 +589,16 @@ def run_pipeline():
 
 def main():
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--transformer", choices=["py", "cpp"], default="py")
+    args = parser.parse_args()
+
+    print("TRANSFORMER_BACKEND=", args.transformer)
+
     rclpy.init(args=[])
 
     try:
-        run_pipeline()
+        run_pipeline(args.transformer)
     finally:
         rclpy.try_shutdown()
 
