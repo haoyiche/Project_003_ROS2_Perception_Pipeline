@@ -24,3 +24,23 @@ Before execution the learner entered the original capture stamp (999950000000 ns
 Use failure_injection/test_r5_freshness_live.py with ROS Jazzy and the existing installed workspace. T12 uses an in-process server and driver with a SingleThreadedExecutor and controlled /clock via ROS messages. It does not yet prove enabled-gate propagation through a separate transformer process, exact output multiplicity for every case, system-clock operation, clock freeze/rollback detection, freshness after processing, or safety at the robot control endpoint. The 250 ms limit is a synthetic test parameter. C++ CI does not cover the Python freshness path. Further independent implementation practice remains needed.
 
 The initial test and regressions were observed in the user terminal log. The additional replay test was verified in the local archive runner. No other workspace edits are included in this commit.
+
+## R5-02 / EXP034 - Stream watchdog and fault injection
+
+Baseline: 40c638633a2ed7cf5fee21f087dd315d39577439. Its C++ CI run 51006307307 succeeded; it does not cover Python watchdog tests.
+
+### Mechanism
+
+The synchronizer observes the existing message_filters subscriptions before exact synchronization, without duplicate DDS subscriptions. It tracks per-channel callback counts and last receipt times, successful synchronization count and last sync time. A 50 ms timer uses STEADY_TIME; the read-only watchdog_timeout_ms parameter defaults to 400 (allowed 100 to 10000). STREAM_HEALTH JSON on /l3/stream_health reports state, missing inputs, counts and timeout. State changes are logged. STARTING is a startup grace state; HEALTHY means recent input callbacks and sync publication, INPUT_TIMEOUT means one or more inputs are overdue, and SYNC_TIMEOUT means inputs remain active but sync output is overdue. Timing uses greater-than comparison. The timer and subscriptions share an executor.
+
+### Initial observed T13 and T09
+
+The learner predicted HEALTHY INPUT_TIMEOUT SYNC_TIMEOUT for one omitted Mask, sustained Mask omission and continuous 1 ns Depth stamp mismatch. All three predictions matched. T13 used a separate installed synchronizer process, use_sim_time=true with no /clock publisher, 14 planned input groups per phase and approximately 80 ms between groups. Startup timed out with all four inputs missing. Sync counts after the ten phases were 14, 27, 27, 41, 41, 55, 55, 69, 69, 83. Final input counts were RGB=126, Depth=126, Mask=97 and CameraInfo=126. Expected and observed 83 output stamps matched exactly. One Mask omission lost one synchronized output without a final timeout; sustained omission and all-input silence reported INPUT_TIMEOUT; an actual Best Effort Mask publisher with a Reliable subscriber produced graph evidence and RELIABILITY warnings; 1 ns Depth skew with all inputs arriving produced SYNC_TIMEOUT. All recoveries succeeded without restarting the synchronizer. T13 shutdown passed. T09 existing historical C++ three-node regression passed with seven sync/raw/base outputs and normal exits.
+
+### Guided active modification
+
+The learner selected omission period 2 and entered the prediction before execution: 2 7 HEALTHY. The additional phase intentionally omitted every 2th Mask in 14 groups. Actual new synchronized frames: 7; final watchdog state: HEALTHY; prediction fields matched: 3/3. The extended T13 verified 90 exact output stamps and normal process exit. This experiment distinguishes frequent isolated omissions from sustained stream timeout. The test edit was guided, not independent production implementation.
+
+### Limits and reproduction
+
+Run failure_injection/test_r5_stream_watchdog_live.py with ROS Jazzy, the built workspace, a log path as the first argument and optional omission period 2 or 3 as the second. These are synthetic source-side omissions and QoS mismatch, not measured network packet loss. Counts are callback and publication counts, not end-to-end delivery guarantees. HEALTHY is not a frame quality or loss-rate certification. The watchdog has no separate process or executor: a blocked executor or crashed node can also stop health messages. It does not independently determine root cause, guarantee a hard 400 ms deadline, clear unmatched filter buffers, or authorize robot motion. An intentional simulation pause may trigger a steady-clock timeout. Independent implementation remains a training target.
