@@ -93,3 +93,19 @@ Repaired run resource samples: 32. Initial and repaired local evidence directori
 ### Limits
 
 This is sequential synthetic small-image traffic, not hardware camera or DINO inference, saturation throughput, hard real-time, a long-duration soak or leak proof. The latency includes driver publication through received base diagnostic; RSS samples are not a continuous peak or unique memory. A signal requests cooperative shutdown, so a blocked callback can still delay exit. The timeout is not a hard deadline. T15 uses valid synthetic static TF; actual physical calibration and controller safety are unverified. R5-03 CI repair was observed successful in GitHub Actions run 51550098439: rcl 9.2.12 and rclcpp 28.1.24, linkage precheck, clean build and 10/10 C++ tests. CI does not run T15 or the Python signal tests. Dependencies are not fully pinned.
+
+## R6-01 / EXP037 - Installed ROS 2 launch and configuration contracts
+
+Baseline: 79f37d49ef393127ce846348709de6a82a666a1e. R5 delivery CI #7 (51552812635) completed successfully; that CI covers C++ build and math tests, not the live Python/Launch pipeline.
+
+### Mechanism
+
+pipeline.launch.py declares startup arguments, resolves LaunchConfiguration values through typed ParameterValue (int/bool), and starts rgbd_synchronizer, perception_node and coordinate_transformer_cpp. setup.py installs the launch entrypoint and package.xml declares runtime dependencies. demo_tf defaults to false; IfCondition enables a synthetic static TF only for tests. The legacy rgbd_source publishes an already-assembled RGBDFrame and would bypass synchronization, so it is not started by this launch. An external four-topic input and real TF are expected in non-demo mode. Launch organizes processes; DDS discovery still determines readiness. Launch arguments do not make read-only startup parameters dynamically writable.
+
+### Evidence and learner prediction
+
+The first attempt entered only one status token and stopped before the experiment. The subsequent pre-run prediction was DIAGNOSTIC_ONLY INPUT_REJECTED, matching both observations (2/2). T16 used ROS_DOMAIN_ID=93, system clock and synthetic 3x3 frames. Profile A: queue=10, age limit=1000 ms, watchdog=400 ms, demo_tf=true. Profile B: queue=5, age limit=100 ms, watchdog=400 ms, demo_tf=false. Actual parameter services verified integer and boolean values. TF presence/absence was checked. Each profile sent nominally fresh, 200 ms old, and fresh groups. A returned three valid diagnostic centroids; B returned raw valid/TF_UNAVAILABLE, raw and base INPUT_REJECTED/STALE_DATA, then raw valid/TF_UNAVAILABLE. Input/output stamp multiplicity, centroid/NaN, frames, point counts and publishable=false were verified. Both launch exit codes were 0 and all expected child processes finished cleanly. T16_ALL_SCENARIOS_PASS. Raw freshness behavior is isolated from TF by checking raw output; queue size, age and demo TF vary together, so this is not a controlled test of queue performance. No automatic restart or readiness guarantee, real camera calibration, sim-clock replay, long-term robustness or control authorization is demonstrated. The learner predicted the two outcomes; independent launch authoring is not yet demonstrated.
+
+### Reproduction
+
+Build and source the Jazzy overlay, then run ROS_DOMAIN_ID=93 python3 -B -u tests/test_r6_launch_live.py --evidence <existing-writable-directory> in an unused isolated ROS domain. The original prediction, launch arguments, T16 and per-profile logs remain in the local evidence directory. For manual startup use ros2 launch l3_perception_py pipeline.launch.py --show-args and explicitly choose demo_tf only for synthetic experiments. This archive checks existing logs and sources without rerunning the tests.

@@ -18,6 +18,11 @@
   <exec_depend>tf2_ros_py</exec_depend>
   <exec_depend>tf2_geometry_msgs</exec_depend>
   <exec_depend>message_filters</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>l3_perception_cpp</exec_depend>
   <test_depend>rosgraph_msgs</test_depend>
   <export>
     <build_type>ament_python</build_type>
