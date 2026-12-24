@@ -1,4 +1,5 @@
 import math
+import signal
 
 import numpy as np
 import rclpy
@@ -15,7 +16,8 @@ from .level2_dependency import (
     load_localizer,
     default_level2_root,
 )
-from rclpy.executors import ExternalShutdownException
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
+from rclpy.signals import SignalHandlerOptions
 
 def validate_data_age(stamp, now_ns, max_age_ms, future_tolerance_ms):
     """Reject invalid or stale stamps using the node's ROS clock."""
@@ -184,21 +186,47 @@ class PerceptionNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
+    # Own shutdown ordering: signal handlers request stop, not context shutdown.
+    stop_requested = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    signals = (signal.SIGINT, signal.SIGTERM)
+    previous = {sig: signal.getsignal(sig) for sig in signals}
     node = None
+    executor = None
+    initialized = False
 
     try:
+        for sig in signals:
+            signal.signal(sig, request_stop)
+        rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
+        initialized = True
         node = PerceptionNode()
-        rclpy.spin(node)
+        executor = SingleThreadedExecutor(context=node.context)
+        executor.add_node(node)
+
+        while not stop_requested and node.context.ok():
+            executor.spin_once(timeout_sec=0.1)
 
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
 
     finally:
-        if node is not None:
-            node.destroy_node()
-
-        rclpy.try_shutdown()
+        try:
+            if executor is not None:
+                executor.shutdown()
+            if node is not None:
+                node.destroy_node()
+        finally:
+            try:
+                if initialized:
+                    rclpy.try_shutdown()
+            finally:
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
 
 
 if __name__ == "__main__":

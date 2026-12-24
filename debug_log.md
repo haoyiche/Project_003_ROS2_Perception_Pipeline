@@ -62,3 +62,34 @@ Remote CI run 51546856856 (job 159309033351) for the baseline failed in the C++ 
 ### Reproduction
 
 Source the built ROS Jazzy overlay and run failure_injection/run_r5_direction_fault.sh with an existing writable evidence directory. T10 is tests/test_r4_cpp_parity_live.py. The original T14 and T10 logs and prediction are retained in the local EXP035 evidence directory; the archive runner verifies them before staging.
+
+## R5-04 / EXP036 - Integrated reliability and shutdown lifecycle
+
+### Prior prediction and integrated fault behavior
+
+The learner chose 10 Hz and predicted INPUT_EXPIRED INPUT_TIMEOUT TF_UNAVAILABLE. The actual codes were STALE_DATA INPUT_TIMEOUT TF_UNAVAILABLE (2/3 exact codes; the first correctly identified expiration conceptually). A complete stale frame with 513 points and missing TF was rejected as STALE_DATA before the budget and TF paths. Fresh over-budget input was rejected as POINT_BUDGET_EXCEEDED; empty depth propagated NO_VALID_DEPTH; fresh input without TF propagated TF_UNAVAILABLE / LookupException. Nine stale groups missing Mask and nine skewed groups yielded no sync/raw/base outputs, with INPUT_TIMEOUT and SYNC_TIMEOUT respectively. Normal input recovered without node restart. Each complete frame had exactly one sync, raw and base result (308 per stream, including 300 normal groups); no diagnostic was authorized for control.
+
+### Observed initial failure and repair
+
+The initial T15 functional and resource checks passed but the perception process returned 1 during SIGTERM teardown, while sync and transformer returned 0. Its traceback showed RCLError while initializing WaitSet with an invalid ROS context. This is consistent with asynchronous context shutdown racing the executor. The production perception entry point now owns SIGINT/SIGTERM handling (SignalHandlerOptions.NO): handlers set a stop flag, bounded SingleThreadedExecutor.spin_once checks the flag, executor shutdown precedes node destruction and context shutdown. No blanket RCLError suppression is added. The guided change was verified with two idle exits per signal, invalid startup still failing, a full T15 rerun and legacy T05. The independent learning evidence is the original prediction and rate selection; the shutdown implementation was guided, not independently authored. Other nodes' signal lifecycles were not changed.
+
+### Measured runs (synthetic, 10 Hz target)
+
+| Run | Actual Hz | Duration s | P50 ms | P95 ms | Max ms | Exit codes sync/perception/transformer |
+|---|---:|---:|---:|---:|---:|---|
+| Initial (failed teardown) | 9.9171 | 30.251 | 4.0876 | 4.8268 | 5.6712 | 0/1/0 |
+| After repair | 9.9231 | 30.232 | 4.0215 | 5.0072 | 5.6692 | 0/0/0 |
+
+Repaired-run sampled resource usage (single-core CPU percentage, RSS MiB):
+
+| Process | CPU % | RSS start | RSS end | Sampled RSS max |
+|---|---:|---:|---:|---:|
+| sync | 4.267 | 72.2852 | 72.2852 | 72.2852 |
+| perception | 2.812 | 90.7227 | 90.7500 | 90.7500 |
+| transformer | 0.496 | 31.9648 | 31.9648 | 31.9648 |
+
+Repaired run resource samples: 32. Initial and repaired local evidence directories: `ai_lab_exp036.YYPnzkm0` and `ai_lab_exp036_repair.UbWNQXXq`. Reproduce with the installed Jazzy workspace and `failure_injection/test_r5_system_reliability_live.py --rate 10 --evidence <new-directory>` and `failure_injection/test_r5_perception_shutdown_live.py --evidence <new-directory>` in isolated ROS domains.
+
+### Limits
+
+This is sequential synthetic small-image traffic, not hardware camera or DINO inference, saturation throughput, hard real-time, a long-duration soak or leak proof. The latency includes driver publication through received base diagnostic; RSS samples are not a continuous peak or unique memory. A signal requests cooperative shutdown, so a blocked callback can still delay exit. The timeout is not a hard deadline. T15 uses valid synthetic static TF; actual physical calibration and controller safety are unverified. R5-03 CI repair was observed successful in GitHub Actions run 51550098439: rcl 9.2.12 and rclcpp 28.1.24, linkage precheck, clean build and 10/10 C++ tests. CI does not run T15 or the Python signal tests. Dependencies are not fully pinned.
