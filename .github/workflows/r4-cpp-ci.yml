@@ -40,6 +40,7 @@ jobs:
             ros-jazzy-ament-cmake-gtest \
             ros-jazzy-rosidl-default-generators \
             ros-jazzy-rosidl-default-runtime \
+            ros-jazzy-rcl \
             ros-jazzy-rclcpp \
             ros-jazzy-tf2 \
             ros-jazzy-tf2-ros \
@@ -66,12 +67,27 @@ jobs:
 
             dpkg-query -W \
               libeigen3-dev \
+              ros-jazzy-rcl \
               ros-jazzy-rclcpp \
               ros-jazzy-tf2 \
               ros-jazzy-tf2-ros \
               ros-jazzy-ament-cmake-gtest
 
           } | tee ci_output/environment.txt
+
+      - name: Check ROS shared library linkage
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          {
+            apt-cache policy ros-jazzy-rcl ros-jazzy-rclcpp
+            ldd -r /opt/ros/jazzy/lib/librclcpp.so
+          } 2>&1 | tee ci_output/ros-linkage.txt
+          cat ci_output/ros-linkage.txt >> ci_output/environment.txt
+          if grep -E 'undefined symbol:|not found' ci_output/ros-linkage.txt; then
+            echo "ROS_SHARED_LIBRARY_LINKAGE_FAILED" >&2
+            exit 1
+          fi
+          echo "CI_ROS_LINKAGE_PASS"
 
       - name: Clean C++ build
         run: |

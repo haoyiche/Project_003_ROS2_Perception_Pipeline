@@ -119,6 +119,15 @@ private:
                     rclcpp::Time(msg.header.stamp)
                 );
 
+                // Check the returned transform's direction before applying it.
+                if (tf.header.frame_id != "base_link" ||
+                    tf.child_frame_id != msg.header.frame_id)
+                {
+                    reject("TF_PROCESSING_ERROR", "TF_DIRECTION_MISMATCH");
+                    publisher_->publish(result);
+                    return;
+                }
+
                 const auto& r = tf.transform.rotation;
                 const auto& d = tf.transform.translation;
 
