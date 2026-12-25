@@ -18,6 +18,8 @@ from rclpy.serialization import deserialize_message
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, qos_check_compatible, QoSCompatibility
 from sensor_msgs.msg import Image, CameraInfo
 from rosgraph_msgs.msg import Clock
+from rcl_interfaces.srv import GetParameters
+from std_msgs.msg import String
 from rosbag2_interfaces.srv import Resume
 from tf2_ros import StaticTransformBroadcaster
 from tf2_msgs.msg import TFMessage
@@ -145,6 +147,16 @@ def replay(ev,bag,qos,manifest,sim):
     logpath=ev/f'launch_{tag}.log'
     node=rclpy.create_node('t17_'+tag+'_observer')
     streams=[[],[],[]]; clocks=[]; static_msgs=[]
+    inputs={n:[] for n in NAMES}; health=[]
+    def observe_input(name):
+        def on_message(msg):
+            inputs[name].append(stamp(msg))
+        return on_message
+    sensor_qos=QoSProfile(depth=32,reliability=ReliabilityPolicy.RELIABLE,durability=DurabilityPolicy.VOLATILE)
+    input_subs=[node.create_subscription(TOPICS['/l3/'+n],'/l3/'+n,observe_input(n),sensor_qos) for n in NAMES]
+    health_sub=node.create_subscription(String,'/l3/stream_health',lambda m:health.append(json.loads(m.data)),20)
+    play_qos=ev/'sensor_play_qos.yaml'
+    play_qos.write_text(''.join('/l3/'+n+':\n  reliability: reliable\n  durability: volatile\n  history: keep_last\n  depth: 32\n' for n in NAMES))
     recorded=recorded_static(bag)
     static_qos=QoSProfile(depth=1,reliability=ReliabilityPolicy.RELIABLE,durability=DurabilityPolicy.TRANSIENT_LOCAL)
     static_sub=node.create_subscription(TFMessage,'/tf_static',static_msgs.append,static_qos)
@@ -152,15 +164,45 @@ def replay(ev,bag,qos,manifest,sim):
     clocksub=node.create_subscription(Clock,'/clock',lambda m:clocks.append(m.clock.sec*NS+m.clock.nanosec),
                                       QoSProfile(depth=10,reliability=ReliabilityPolicy.BEST_EFFORT))
     try:
-        with process(['ros2','launch','l3_perception_py','pipeline.launch.py',f'use_sim_time:={str(sim).lower()}','demo_tf:=false','max_data_age_ms:=1000'],logpath) as launch:
-            wait(node,lambda: all(s.get_publisher_count()==1 for s in subs) and all(node.count_subscribers('/l3/'+n)==1 for n in NAMES) and node.count_subscribers('/tf_static')==2,alive=(launch,))
+        with process(['ros2','launch','l3_perception_py','pipeline.launch.py',f'use_sim_time:={str(sim).lower()}','sync_use_sim_time:=false','demo_tf:=false','max_data_age_ms:=1000'],logpath) as launch:
+            wait(node,lambda: all(s.get_publisher_count()==1 for s in subs) and all(node.count_subscribers('/l3/'+n)==2 for n in NAMES) and health_sub.get_publisher_count()==1 and node.count_subscribers('/tf_static')==2,alive=(launch,))
+            # Synchronization uses message Header stamps; its watchdog uses a steady clock.
+            # Keep this node off the playback clock; the age gate and TF remain on it in sim mode.
+            expected_clocks = {'rgbd_synchronizer': False, 'perception_node': sim,
+                               'coordinate_transformer_cpp': sim}
+            actual_clocks = {}
+            for name, expected in expected_clocks.items():
+                param_client = node.create_client(GetParameters, '/'+name+'/get_parameters')
+                wait(node, param_client.service_is_ready, alive=(launch,))
+                req = GetParameters.Request(); req.names = ['use_sim_time']
+                future = param_client.call_async(req)
+                wait(node, future.done, alive=(launch,))
+                result = future.result()
+                assert result is not None and len(result.values)==1
+                v = result.values[0]
+                assert v.type==1 and v.bool_value==expected, (name, v, expected)
+                actual_clocks[name] = v.bool_value
+                node.destroy_client(param_client)
+            print('T17_NODE_CLOCKS '+tag+' '+json.dumps(actual_clocks,sort_keys=True),flush=True)
+            print('T17_CLOCK_ISOLATION_CONFIG_PASS '+tag,flush=True)
             assert node.count_publishers('/tf_static')==0
             # Replay sensor messages only; initialize static calibration from the original CDR record.
             # Never rewrite the bag, sensor stamps, or the stored TF message.
-            cmd=['ros2','bag','play',str(bag),'--start-paused','--disable-keyboard-controls','--topics',*['/l3/'+n for n in NAMES]]
+            cmd=['ros2','bag','play',str(bag),'--start-paused','--disable-keyboard-controls','--qos-profile-overrides-path',str(play_qos),'--wait-for-all-acked','2000','--topics',*['/l3/'+n for n in NAMES]]
             if sim: cmd+=['--clock','100']
             with process(cmd,ev/f'play_{tag}.log') as player:
-                wait(node,lambda: all(node.count_publishers('/l3/'+n)==1 for n in NAMES) ,alive=(launch,player))
+                wait(node,lambda: all(node.count_publishers('/l3/'+n)==1 for n in NAMES) and all(s.get_publisher_count()==1 for s in input_subs),alive=(launch,player))
+                for n in NAMES:
+                    topic='/l3/'+n
+                    offered=node.get_publishers_info_by_topic(topic)
+                    requested=node.get_subscriptions_info_by_topic(topic)
+                    assert len(offered)==1 and len(requested)==2,(topic,offered,requested)
+                    assert offered[0].qos_profile.reliability==ReliabilityPolicy.RELIABLE,offered
+                    for sub in requested:
+                        compatibility, reason=qos_check_compatible(offered[0].qos_profile,sub.qos_profile)
+                        print('T17_SENSOR_QOS',tag,topic,sub.node_name,compatibility,repr(reason),flush=True)
+                        assert compatibility!=QoSCompatibility.ERROR,reason
+                print('T17_SENSOR_DELIVERY_PREFLIGHT_PASS '+tag,flush=True)
                 def resume_names():
                     return [name for name,types in node.get_service_names_and_types() if name.endswith('/resume') and 'rosbag2_interfaces/srv/Resume' in types]
                 wait(node,lambda:len(resume_names())==1,alive=(launch,player))
@@ -226,13 +268,20 @@ def replay(ev,bag,qos,manifest,sim):
                 wait(node,lambda:subs[1].get_publisher_count()==1,alive=(launch,player))
                 streams[1].clear(); streams[2].clear()
                 print('T17_CPP_TF_READY_PASS '+tag,flush=True)
-                assert all(not s for s in streams),'PLAY_NOT_PAUSED'
+                assert all(not s for s in streams) and all(not s for s in inputs.values()),'PLAY_NOT_PAUSED'
                 f=client.call_async(Resume.Request()); wait(node,f.done,alive=(launch,player)); assert f.result() is not None
                 node.destroy_client(client)
                 wait(node,lambda:player.poll() is not None,timeout=20,alive=(launch,))
                 assert player.returncode==0
                 wait(node,lambda:all(len(s)>=5 for s in streams),timeout=5,alive=(launch,))
                 spin_for(node,.25)
+                for n in NAMES:
+                    want=Counter(x['stamp_ns']+int(n=='depth' and x['label']=='skew') for x in manifest)
+                    assert Counter(inputs[n])==want, ('RAW_INPUT_STAMPS_MISMATCH',tag,n,inputs[n],list(want.elements()))
+                wait(node,lambda:health and health[-1]['input_counts']==dict.fromkeys(NAMES,6) and health[-1]['sync_count']==5,timeout=1,alive=(launch,))
+                print('T17_EXACT_SENSOR_DELIVERY_PASS '+tag,flush=True)
+            player_text=(ev/f'play_{tag}.log').read_text()
+            assert 'Timed out while waiting for all published messages' not in player_text and 'Exception occurred while waiting for all published messages' not in player_text, player_text[-4000:]
             assert len(static_msgs)==1 and static_msgs[0]==recorded, ('TF_REPLAY_MULTIPLICITY',len(static_msgs))
             expected=[x for x in manifest if x['label']!='skew']
             for s in streams: assert Counter(map(stamp,s))==Counter(x['stamp_ns'] for x in expected),(tag,[len(s) for s in streams])
@@ -259,6 +308,10 @@ def replay(ev,bag,qos,manifest,sim):
             print('T17_REPLAY_'+tag.upper()+'='+json.dumps(rows),flush=True)
             print(f'T17_REPLAY_{tag.upper()}_PASS outputs=5 clock_samples={len(clocks)}',flush=True)
     finally:
+        delivery={'mode':tag,'input_stamps':inputs,'output_stamps':[list(map(stamp,s)) for s in streams],
+                  'latest_health':health[-1] if health else None,'clock_samples':len(clocks)}
+        (ev/f'delivery_{tag}.json').write_text(json.dumps(delivery,indent=2)+'\n')
+        print('T17_DELIVERY_EVIDENCE '+json.dumps(delivery,sort_keys=True),flush=True)
         node.destroy_node()
     log=logpath.read_text()
     assert 'Traceback (most recent call last)' not in log and 'process has died' not in log,log[-5000:]

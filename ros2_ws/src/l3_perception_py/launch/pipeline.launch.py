@@ -21,10 +21,12 @@ def generate_launch_description():
         arg('max_data_age_ms', '1000', 'Ingress freshness limit; 0 disables'),
         arg('future_tolerance_ms', '20', 'Allowed future timestamp offset'),
         arg('use_sim_time', 'false', 'Use externally supplied ROS clock'),
+        arg('sync_use_sim_time', LaunchConfiguration('use_sim_time'),
+            'Override synchronizer clock; defaults to use_sim_time'),
         arg('visualize', 'false', 'Enable diagnostic cloud and marker publisher'),
         arg('demo_tf', 'false', 'Synthetic calibration ONLY; never use on hardware'),
         Node(package='l3_perception_py', executable='rgbd_synchronizer',
-             output='screen', parameters=[clock, {
+             output='screen', parameters=[{'use_sim_time': value('sync_use_sim_time', bool)}, {
                  'queue_size': value('queue_size', int),
                  'watchdog_timeout_ms': value('watchdog_timeout_ms', int)}]),
         Node(package='l3_perception_py', executable='perception_node',
