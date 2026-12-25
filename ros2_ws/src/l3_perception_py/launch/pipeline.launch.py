@@ -21,6 +21,7 @@ def generate_launch_description():
         arg('max_data_age_ms', '1000', 'Ingress freshness limit; 0 disables'),
         arg('future_tolerance_ms', '20', 'Allowed future timestamp offset'),
         arg('use_sim_time', 'false', 'Use externally supplied ROS clock'),
+        arg('visualize', 'false', 'Enable diagnostic cloud and marker publisher'),
         arg('demo_tf', 'false', 'Synthetic calibration ONLY; never use on hardware'),
         Node(package='l3_perception_py', executable='rgbd_synchronizer',
              output='screen', parameters=[clock, {
@@ -32,6 +33,10 @@ def generate_launch_description():
                  'future_tolerance_ms': value('future_tolerance_ms', int)}]),
         Node(package='l3_perception_cpp', executable='coordinate_transformer_cpp',
              output='screen', parameters=[clock]),
+        Node(package='l3_perception_py', executable='diagnostic_visualizer',
+             output='screen', condition=IfCondition(LaunchConfiguration('visualize')),
+             parameters=[clock, {'max_data_age_ms': value('max_data_age_ms', int),
+                                 'future_tolerance_ms': value('future_tolerance_ms', int)}]),
         Node(package='tf2_ros', executable='static_transform_publisher',
              name='l3_demo_static_tf', output='screen', parameters=[clock],
              condition=IfCondition(LaunchConfiguration('demo_tf')),

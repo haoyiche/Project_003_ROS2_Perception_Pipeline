@@ -13,6 +13,7 @@ setup(
         ),
         ("share/" + package_name, ["package.xml"]),
         ("share/" + package_name + "/launch", ["launch/pipeline.launch.py"]),
+        ("share/" + package_name + "/config", ["config/diagnostic.rviz"]),
     ],
     install_requires=["setuptools"],
     zip_safe=False,
@@ -27,6 +28,7 @@ setup(
             "coordinate_transformer = "
             "l3_perception_py.coordinate_transformer:main",
             "rgbd_source = l3_perception_py.rgbd_source:main",
+            "diagnostic_visualizer = l3_perception_py.diagnostic_visualizer:main",
             "diagnostic_monitor = l3_perception_py.diagnostic_monitor:main",
             "perception_node = "
             "l3_perception_py.perception_node:main",

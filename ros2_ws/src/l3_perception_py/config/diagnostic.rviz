@@ -1,0 +1,68 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Fixed Frame: base_link
+    Background Color: 35; 35; 40
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Value: true
+      Cell Size: 0.2
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Value: true
+      Show Axes: true
+      Show Names: true
+      Marker Scale: 0.15
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Masked depth candidates (not filtered)
+      Enabled: true
+      Value: true
+      Topic:
+        Value: /l3/candidate_cloud
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Style: Spheres
+      Size (m): 0.004
+      Size (Pixels): 3
+      Alpha: 1
+      Decay Time: 0
+      Position Transformer: XYZ
+      Color Transformer: FlatColor
+      Color: 100; 175; 255
+    - Class: rviz_default_plugins/Marker
+      Name: Diagnostic centroid (NOT a grasp pose)
+      Enabled: true
+      Value: true
+      Topic:
+        Value: /l3/diagnostic_marker
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+  Enabled: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 2.2
+      Focal Point:
+        X: 0.9
+        Y: -0.1
+        Z: 0.5
+      Pitch: 0.55
+      Yaw: 0.8
+Window Geometry:
+  Width: 1150
+  Height: 800
