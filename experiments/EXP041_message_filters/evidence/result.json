@@ -1,0 +1,31 @@
+{
+  "predicted": [
+    "HELD",
+    "HELD",
+    "BLOCKED"
+  ],
+  "observed": [
+    "HELD",
+    "HELD",
+    "BLOCKED"
+  ],
+  "callback_attempts": [
+    100
+  ],
+  "successful_outputs": [],
+  "worker_errors": [],
+  "pending_stamps": [
+    [
+      100000000000
+    ],
+    [
+      100000000000
+    ],
+    [
+      100000000000
+    ],
+    [
+      100000000000
+    ]
+  ]
+}

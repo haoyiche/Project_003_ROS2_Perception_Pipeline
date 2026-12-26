@@ -1,0 +1,21 @@
+{
+  "critical_methods_match_review": true,
+  "files": {
+    "__init__.py": {
+      "byte_identical": true,
+      "installed_git_blob": "d89cb62b9da5917e41c29bc7f569a28711a7f01e",
+      "installed_sha256": "019fa87b8c6cef6f167f13ab0aa6601b36373cbfdf8f5134ef0eb726c2e99f31",
+      "upstream_git_blob": "d89cb62b9da5917e41c29bc7f569a28711a7f01e"
+    },
+    "simple_filter.py": {
+      "byte_identical": true,
+      "installed_git_blob": "7646dadd102630ffcee9d851f0e60ff0e47fb330",
+      "installed_sha256": "8c034739697a3550b82a813ae870f43e23a4c5849c908da0e384876dbd94159c",
+      "upstream_git_blob": "7646dadd102630ffcee9d851f0e60ff0e47fb330"
+    }
+  },
+  "note": "Full-file identity is determined by Git blob hashes; environment.json is the unchanged original capture.",
+  "release_tag": "4.11.17",
+  "source_repo": "https://github.com/ros2/message_filters",
+  "upstream_commit": "360e0ec6601ec7ae7ac394aec723f08d31ed43b6"
+}

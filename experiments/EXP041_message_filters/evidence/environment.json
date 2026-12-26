@@ -1,0 +1,16 @@
+{
+  "upstream": "https://github.com/ros2/message_filters",
+  "version": "4.11.17",
+  "license": [
+    "BSD"
+  ],
+  "python": "3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "project_commit": "b0cc2495f28dd20fc54739dd2e4f18e50748a9b3",
+  "sources": {
+    "/opt/ros/jazzy/lib/python3.12/site-packages/message_filters/__init__.py": "019fa87b8c6cef6f167f13ab0aa6601b36373cbfdf8f5134ef0eb726c2e99f31",
+    "/opt/ros/jazzy/lib/python3.12/site-packages/message_filters/simple_filter.py": "8c034739697a3550b82a813ae870f43e23a4c5849c908da0e384876dbd94159c"
+  },
+  "deb_version": "4.11.17-1noble.20260912.163757",
+  "upstream_commit": null
+}
